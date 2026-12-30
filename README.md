@@ -1,6 +1,6 @@
 # Natural Ocean
 
-An ocean with waves, foam, surf and splashes.
+Gives KSP a real ocean with waves, foam, surf and splashes.
 
 <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-sunrise.avif"><img alt="Sunrise over the ocean" src="src/NaturalOcean/img/natural-ocean-sunrise.webp"></picture>
 
@@ -10,13 +10,13 @@ An ocean with waves, foam, surf and splashes.
 
 ## What it does
 
-* Waves that grow with the wind, with foam and spray
-* Surf on the beach, seaweed and clear shallow water
+* The waves get bigger with the wind, and they have foam and spray
+* There's surf on the beach, seaweed and clear shallow water
 * Boats ride the waves and leave a wake
 * Crashes make big splashes
-* Rain on the water
-* A camera that can go half under
-* A purple ocean on Eve
+* You can see the rain hit the water
+* The camera can go half under
+* Eve has a purple ocean
 
 | Wave strength at 2x | Sun through the clouds |
 | --- | --- |
@@ -36,7 +36,7 @@ An ocean with waves, foam, surf and splashes.
 
 * KSP 1.12.x
 * [Keystone](https://github.com/IshiakiZ/ksp-keystone)
-* [Natural Weather](https://github.com/IshiakiZ/ksp-natural-weather) if you want waves that follow the weather's wind, since without it there's only a light breeze
+* [Natural Weather](https://github.com/IshiakiZ/ksp-natural-weather) if you want the waves to follow the weather's wind, because without it there's only a light breeze
 
 ## Install
 
@@ -44,7 +44,7 @@ Put the `NaturalOcean` folder in `GameData`, next to `Keystone`.
 
 ## Settings
 
-Press Alt+K: wave strength, water clarity, seaweed, and whether crafts ride the waves.
+Press Alt+K to change how strong the waves are, how clear the water is, the seaweed, and whether crafts ride the waves.
 
 ## Good to know
 
@@ -60,4 +60,4 @@ More in the [wiki](https://github.com/IshiakiZ/ksp-natural-ocean/wiki).
 
 ## License
 
-[CC BY 4.0](LICENSE): use it, change it and share it, as long as you credit Ishiaki and link back here.
+[CC BY 4.0](LICENSE), so you can use it, change it and share it as long as you credit Ishiaki and link back here.
