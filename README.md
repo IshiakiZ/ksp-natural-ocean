@@ -1,76 +1,55 @@
 # Natural Ocean
 
-A sea of its own for every world that has one: waves raised by the weather's wind, swell, white water where they
-break, surf on the beach, seaweed in the shallows, rain on the water, the splash of a crash, the wake of a hull, and a
-camera that can go half under.
+An ocean with waves, foam, surf and splashes.
 
-**A first sea, not a finished one.** It reads as a sea at a glance; it does not yet stand beside a photograph of one.
+![Sunrise over the ocean](src/NaturalOcean/img/natural-ocean-sunrise.webp)
 
-![Sunrise over the sea; then the sea from a light air to a gale, the sun's sheen from 3 km, the surf, the camera half under, and under water](src/NaturalOcean/img/ocean-tour.jpg)
+**Download:** [0.4.2](https://github.com/IshiakiZ/ksp-natural-ocean/releases/latest) · [SpaceDock](https://spacedock.info/mod/4684)
 
-![Sunrise over the sea in a moderate breeze: the sun's path on the water](src/NaturalOcean/img/natural-ocean-sunrise.gif)
-
-![The sea in each of its states, glassy calm to phenomenal, by the wind that makes each](src/NaturalOcean/img/natural-ocean-states.gif)
-
-![The surf on the coast east of the space centre](src/NaturalOcean/img/natural-ocean-surf.gif)
-
-![A storm's sea from a boat's deck height, 26 m/s: crests curling over, white water streaming down the wind (0.3.0)](src/NaturalOcean/img/natural-ocean-storm.gif)
-
-For Kerbal Space Program 1.12.x. **Needs [Keystone](https://github.com/IshiakiZ/ksp-keystone) 0.11 or later**, a separate download
-([on SpaceDock](https://spacedock.info/mod/4665/Keystone)): this mod does not load without it. With
-[Natural Weather](https://github.com/IshiakiZ/ksp-natural-weather), which is not needed, the sea goes by the weather's wind and shows its
-clouds' shadows; without it, by a light breeze.
+![The ocean in the game](src/NaturalOcean/img/ocean-tour.jpg)
 
 ## What it does
 
-* **Waves from the wind,** higher and longer the harder it blows, with swell from elsewhere; slicks in light winds.
-* **White water** where crests break, torn at its edge while fresh, and foam that lies, fades and gathers in bands.
-* **The shore:** surf that breaks and runs up the sand, green water over the shallows, seaweed, and the sun's light
-  in bright lines on a shallow bottom.
-* **What floats rides the waves;** the craft you fly leaves a wake and throws spray at speed.
-* **A crash makes a splash as big as the blow:** a crown and a jet tearing into sheets and strands, mist, white water
-  in rings.
-* **Rain on the sea:** rings where drops strike, a matt grey sea under overcast.
-* **From high up,** one broad sheen where the sun is mirrored, in soft patches; by night the Mun's path (with
-  [Natural Light](https://github.com/IshiakiZ/ksp-natural-light)).
-* **Each world's own sea:** Eve's purple, roughened by its thick air; seaweed on Kerbin only.
-* **A camera half under:** the waterline across the glass where the sea cuts it, and the water dimmer and bluer with
-  depth.
+* Waves that grow with the wind, with foam and spray
+* Surf on the beach, seaweed and clear shallow water
+* Boats ride the waves and leave a wake
+* Crashes make big splashes
+* Rain on the water
+* A camera that can go half under
+* A purple ocean on Eve
 
-![The camera half under in a swell: the waterline across the glass](src/NaturalOcean/img/natural-ocean-waterline.gif)
+| Wave strength at 2x | Sun through the clouds |
+| --- | --- |
+| ![Wave strength at 2x](src/NaturalOcean/img/natural-ocean-rough.webp) | ![Sun through the clouds](src/NaturalOcean/img/natural-ocean-glitter.webp) |
 
-![A craft crashing into the sea](src/NaturalOcean/img/natural-ocean-splash.gif)
-![Rain on the sea at noon](src/NaturalOcean/img/natural-ocean-rain.jpg)
+*All eight of my mods are on, with Scatterer, EVE and TUFX.*
+
+## You need
+
+* KSP 1.12.x
+* [Keystone](https://github.com/IshiakiZ/ksp-keystone)
+* [Natural Weather](https://github.com/IshiakiZ/ksp-natural-weather) if you want waves that follow the weather's wind. Without it, there's a light breeze.
 
 ## Install
 
-Copy the `NaturalOcean` folder from the download into your KSP's `GameData`, beside `Keystone`.
+Put the `NaturalOcean` folder in `GameData`, next to `Keystone`.
 
 ## Settings
 
-In the Keystone window (the keystone button on the game's toolbar, or Alt-K; Option-K on a Mac): how rough, how
-clear the water is, whether craft ride the waves, seaweed, and whether other seas are put out of sight. With Keystone
-0.11.0, eight finer details in its Advanced view: how much of the sea breaks white, how fast the foam clears and how it
-gathers into rows, how far breaking crests go over and how big their lip is, how much spray, the sunlight under the
-water, and how far the water climbs the camera's glass.
-[All of them](https://github.com/IshiakiZ/ksp-natural-ocean/wiki/The-long-description#its-settings).
+Press Alt+K: wave strength, water clarity, seaweed, and whether crafts ride the waves.
 
 ## Good to know
 
-* **Still wrong:** a blowing sea looks tame from a boat's deck (a breaking crest is white laid on a smooth wave), and a
-  splash leaves no ring of waves. [The plan](https://github.com/IshiakiZ/ksp-natural-ocean/wiki/Plan) says what comes next.
-* The game's sea is put out of sight where this one is drawn, and Scatterer's is stopped there and made again
-  wherever this one is not (Scatterer's settings are not touched), on Direct3D; on OpenGL, where the whole picture
-  goes black while Scatterer's sea is stopped, it is left running with nothing of it showing. Beside other mods that
-  draw the sea (Parallax, EVE) it has not been tried.
+* I can only test on one PC: Windows 11 with an RTX 4080 Super. Tell me how it runs on yours.
+* While it's on, it hides the game's ocean and Scatterer's.
+* I haven't tried it with other mods that change the water.
 
-## Works on
+## Feedback
 
-Mac: tried. Windows 11 (Direct3D 11 and OpenGL): this version tried (the shore and its surf, storms and curling crests, under water); the wake, spray off a hull and the light on the bottom not yet. Linux: never run.
+Press **Feedback** on the mod's page in [Keystone](https://github.com/IshiakiZ/ksp-keystone), or [open an issue](https://github.com/IshiakiZ/ksp-natural-ocean/issues).
 
-**More:** [the long description](https://github.com/IshiakiZ/ksp-natural-ocean/wiki/The-long-description) (everything in full, and what
-was tried on each system) and the rest of the [wiki](https://github.com/IshiakiZ/ksp-natural-ocean/wiki).
+More in the [wiki](https://github.com/IshiakiZ/ksp-natural-ocean/wiki).
 
-## Licence
+## License
 
-[CC BY 4.0](LICENSE): use it, change it and pass it on as you like, as long as you credit Ishiaki and link back here.
+[CC BY 4.0](LICENSE). Use it, change it and share it, as long as you credit Ishiaki and link back here.
