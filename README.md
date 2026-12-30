@@ -2,7 +2,7 @@
 
 An ocean with waves, foam, surf and splashes.
 
-![Sunrise over the ocean](src/NaturalOcean/img/natural-ocean-sunrise.webp)
+<picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-sunrise.avif"><img alt="Sunrise over the ocean" src="src/NaturalOcean/img/natural-ocean-sunrise.webp"></picture>
 
 **Download:** [0.4.2](https://github.com/IshiakiZ/ksp-natural-ocean/releases/latest) · [SpaceDock](https://spacedock.info/mod/4684)
 
@@ -20,7 +20,7 @@ An ocean with waves, foam, surf and splashes.
 
 | Wave strength at 2x | Sun through the clouds |
 | --- | --- |
-| ![Wave strength at 2x](src/NaturalOcean/img/natural-ocean-rough.webp) | ![Sun through the clouds](src/NaturalOcean/img/natural-ocean-glitter.webp) |
+| <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-rough.avif"><img alt="Wave strength at 2x" src="src/NaturalOcean/img/natural-ocean-rough.webp"></picture> | <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-glitter.avif"><img alt="Sun through the clouds" src="src/NaturalOcean/img/natural-ocean-glitter.webp"></picture> |
 
 *All eight of my mods are on, with Scatterer, EVE and TUFX.*
 
