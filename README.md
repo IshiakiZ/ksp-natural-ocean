@@ -22,6 +22,14 @@ An ocean with waves, foam, surf and splashes.
 | --- | --- |
 | <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-rough.avif"><img alt="Wave strength at 2x" src="src/NaturalOcean/img/natural-ocean-rough.webp"></picture> | <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-glitter.avif"><img alt="Sun through the clouds" src="src/NaturalOcean/img/natural-ocean-glitter.webp"></picture> |
 
+| A seaplane at sunset | Underwater |
+| --- | --- |
+| <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-seaplane.avif"><img alt="A seaplane at sunset" src="src/NaturalOcean/img/natural-ocean-seaplane.webp"></picture> | <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-below.avif"><img alt="Underwater" src="src/NaturalOcean/img/natural-ocean-below.webp"></picture> |
+
+| Surf at sunrise | A windy day |
+| --- | --- |
+| <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-shore.avif"><img alt="Surf at sunrise" src="src/NaturalOcean/img/natural-ocean-shore.webp"></picture> | <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-windy.avif"><img alt="A windy day" src="src/NaturalOcean/img/natural-ocean-windy.webp"></picture> |
+
 *All eight of my mods are on, with Scatterer, EVE and TUFX.*
 
 ## You need
