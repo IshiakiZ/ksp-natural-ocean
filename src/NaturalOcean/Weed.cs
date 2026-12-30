@@ -29,6 +29,10 @@ namespace NaturalOcean
 
         sealed class Plot { public GameObject Holder; public Mesh Mesh; public Vector3d Middle; public int Plants; }
 
+        /// <summary>(Development build, since 2026-11-23: the plants said to stand still on the screen, as until then: see Make.)</summary>
+        internal static bool StillOnScreen;
+        static MotionVectorGenerationMode Own => StillOnScreen ? MotionVectorGenerationMode.ForceNoMotion : MotionVectorGenerationMode.Camera;
+
         readonly Material material;
         readonly Dictionary<long, Plot> plots = new Dictionary<long, Plot>();
         readonly List<long> gone = new List<long>();
@@ -127,6 +131,10 @@ namespace NaturalOcean
                 double far = (middle - eye).magnitude;
                 if (!wanted || far > Kept) gone.Add(pair.Key);
                 else if (p.Holder != null) { Plants += p.Plants; Plots++; }
+#if DEV
+                // (the test's setting, on plants already made too)
+                if (p.Holder != null && p.Holder.TryGetComponent(out MeshRenderer r) && r.motionVectorGenerationMode != Own) r.motionVectorGenerationMode = Own;
+#endif
             }
             foreach (long key in gone) { Drop(plots[key]); plots.Remove(key); }
 
@@ -194,8 +202,11 @@ namespace NaturalOcean
             drawn.lightProbeUsage = LightProbeUsage.Off;
             drawn.reflectionProbeUsage = ReflectionProbeUsage.Off;
             // (Drawn among the solid things, and put afresh where the camera has gone: Unity would give its whole outline the
-            // motion of that move, and the game's temporal smoothing drag the seabed with it. Its sway is in the shader.)
-            drawn.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            // motion of that move, and the game's temporal smoothing drag the seabed with it. Its sway is in the shader. So the
+            // camera's motion alone, Unity's from the depth of the seabed behind it. Until 2026-11-23 ForceNoMotion, which is not
+            // "none of its own" but "standing still on the screen": with the camera moving, every plant was pulled from where it
+            // was a frame before, as Volumetric Explosions' boxes round its smoke were (its issue 4; see its Recipe.OwnMotion).)
+            drawn.motionVectorGenerationMode = Own;
             // (the square's own corner at the sea's level, east along its first axis, up along its second, north along its third;
             // then made the terrain's child, to turn and move with the planet as the ground does)
             Vector3d corner = body.GetWorldSurfacePosition(lat0, lon0, 0.0);

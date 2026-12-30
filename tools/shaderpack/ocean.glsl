@@ -718,6 +718,10 @@ uniform vec4 _OceanSun;       // xyz: towards the sun, in the scene; w: how much
 uniform vec4 _OceanSunTint;   // rgb: the sun's light on the sea (as light); w: the height of the waves (the mean of the highest third, m)
 uniform vec4 _OceanSkyTop;    // rgb: the sky overhead (as light); w: how grey the sky is (0 clear, 1 overcast)
 uniform vec4 _OceanSkyLow;    // rgb: the sky at the horizon; w: how far one can see along the sea (m)
+uniform vec4 _AirScatter;     // the world's air (Keystone's WorldAir.cs, Hand): what a metre of it scatters at the bottom, red green blue, and of haze
+uniform vec4 _AirHigh;        // over what heights the two thin out by e (m); the top of the air; the world's radius
+uniform vec4 _AirShown;       // how far the haze throws light ahead; how bright the game shows its air; how much of its colour the air's thinning of light keeps; 1: the game lays this air on its land (Scatterer)
+uniform vec4 _OceanAirSun;    // the way to the sun (at night too, when _OceanSun is the Mun)
 uniform vec4 _OceanWater;     // rgb: what a deep sea sends back of white light; w: how far down the bottom can still be seen (m)
 uniform vec4 _UnderwaterFogColor;   // the game's own: the colour it fogs things with under water (as numbers for the screen)
 uniform vec4 _WeedUp;         // which way is up at the point of the sea under the camera, in the planet's own turning frame; w: the sea's radius, m
@@ -760,6 +764,7 @@ uniform vec4 _OceanMirrorW;   // w: how many smaller copies the picture has
 uniform sampler2D _OceanMirror;   // that picture, half size, with smaller copies
 uniform sampler2D _OceanScene;    // what the camera had drawn before the sea (the ground and what stands on it)
 uniform sampler2D _CameraDepthTexture;
+uniform sampler2D _AirTable;     // the air's light: below, the sunlight that comes through to a place; above, what has been scattered there twice and more
 uniform sampler2D _OceanFarDepth; // where the game draws with two cameras (OpenGL): the far camera's depth picture, kept for the near camera's sea (Sea.cs, FarDepth)
 uniform vec4 _SeabedCell;     // how far apart each of the seabed's maps' points are, m (see the vertex program)
 uniform sampler2D _OceanFarScene; // and that camera's picture as it was before it drew its own sea
@@ -852,6 +857,34 @@ vec3 lastSeen(vec3 way, float blur, out float there)
     vec3 seen = textureLod(_OceanMirror, clamp(uv, vec2(0.0), vec2(1.0)), blur).rgb;
     if (_OceanFoam.y > 0.5) seen = pow(max(seen, vec3(0.0)), vec3(2.2));
     return seen;
+}
+
+// The light of a place so far off as it is seen from the eye (from the planet's middle) through the air between, as the game shows
+// its own land there. Scatterer's haze as Keystone's WorldAir has it: sunlight scattered once on the way, and what has been
+// scattered already, at five places on the way; and put together with the place's own light as Scatterer does it, which is taken
+// back through the film's curve to the light that made it, thinned, the air's light added, and the sum shown by the curve again.
+vec3 airAlong(vec3 eye, vec3 way, float far, vec3 own)
+{
+    vec3 tau = vec3(0.0), sum = vec3(0.0);
+    float c = dot(way, _OceanAirSun.xyz), g = _AirShown.x, g2 = g * g, seg = far / 5.0;
+    float ofAir = 0.1875 * (1.0 + c * c), ofHaze = 0.53 * 0.375 * (1.0 - g2) * (1.0 + c * c) / ((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+    for (int k = 0; k < 5; k++)
+    {
+        vec3 p = eye + way * (seg * (float(k) + 0.5));
+        float r = length(p), h = max(r - _AirHigh.w, 0.0), sunUp = dot(p, _OceanAirSun.xyz) / r, q = sqrt(clamp(abs(sunUp), 0.0, 1.0));
+        vec3 air = _AirScatter.rgb * exp(-h / _AirHigh.x);
+        float haze = _AirScatter.w * exp(-h / _AirHigh.y);
+        // (the table: finer near the ground and near the horizon)
+        vec2 at = vec2(((sunUp < 0.0 ? -q : q) * 0.5 + 0.5) * (127.0 / 128.0) + 0.5 / 128.0, (sqrt(clamp(h / _AirHigh.z, 0.0, 1.0)) * 47.0 + 0.5) / 96.0);
+        vec3 taken = (air + vec3(1.111 * haze)) * seg;
+        sum += exp(-tau - taken * 0.5) * seg * ((air * ofAir + vec3(haze * ofHaze)) * textureLod(_AirTable, at, 0.0).rgb + (air + vec3(haze)) * textureLod(_AirTable, at + vec2(0.0, 0.5), 0.0).rgb);
+        tau += taken;
+    }
+    vec3 left = exp(-tau);
+    left = mix(vec3(dot(left, vec3(1.0 / 3.0))), left, _AirShown.z);
+    vec3 y = min(pow(max(own, vec3(0.0)), vec3(1.0 / 2.2)), vec3(1.2)), a = 10.64 - 8.67 * y, b = 22.82 * y - 1.0;
+    vec3 x = (sqrt(b * b + 10.952 * a * y) + b) / (2.0 * a) * left + 3.0 * _AirShown.y * vec3(1.0, 0.986, 0.963) * sum;
+    return pow(x * (10.64 * x + 1.0) / (x * (8.67 * x + 22.82) + 2.738), vec3(2.2));
 }
 
 // The sky a given way, to be mirrored: the real one where the last picture shows it (with its clouds, the land, whatever
@@ -1680,14 +1713,19 @@ void main()
     // it for its length than one along the ground does: the thickness met is worked out for the line from the camera down
     // to the sea. Its light is the sky's just over the horizon that way, taken from last frame's picture where that
     // shows it. In a gale spray thickens the air near the water besides.
+    // (Just over the horizon, and from high up that lies lower than level: on Kerbin 8 degrees from 6.5 km. Until 2026-12-24
+    // the sky four degrees over level was taken from any height, which from an aeroplane is the deep blue high over the
+    // horizon: the sea was the very dark slab said above, with a ruled line for a horizon.)
     float camHigh = max(dot(_WorldSpaceCameraPos - _OceanMid.xyz, up), 1.0);
-    float thickness = far / 18000.0 * (5600.0 / camHigh) * (1.0 - exp(-camHigh / 5600.0)) + far / max(_OceanSkyLow.w, 1000.0) * exp(-camHigh / 250.0);
-    float seen = exp(-thickness);
-    float horizonThere;
+    float spray = far / max(_OceanSkyLow.w, 1000.0) * exp(-camHigh / 250.0);
+    float horizonThere, dip = sqrt(clamp(2.0 * camHigh / (_OceanMid.w + camHigh), 0.0, 0.9));
     vec3 ahead2 = -V - up * dot(-V, up);
-    vec3 airLight = lastSeen(normalize(normalize(ahead2 + up * 1e-5) + up * 0.07), 4.0, horizonThere);
+    vec3 airLight = lastSeen(normalize(normalize(ahead2 + up * 1e-5) + up * (0.07 - dip)), 4.0, horizonThere);
     airLight = mix(_OceanSkyLow.rgb, airLight, horizonThere);
-    colour = mix(airLight, colour, seen);
+    // Where the game lays its own haze on the land (Scatterer), the sea takes the same, worked out as that is: at the shore the
+    // two are one, near and far, at noon and at dusk.
+    if (_AirShown.w > 0.5) colour = mix(airLight, airAlong(up * (_OceanMid.w + camHigh), -V, far, colour), exp(-spray));
+    else colour = mix(airLight, colour, exp(-spray - far / 18000.0 * (5600.0 / camHigh) * (1.0 - exp(-camHigh / 5600.0))));
 
     // ---- from under the water. Looked at from below, the surface is two things. Straight up and for 48 degrees round is a
     // window: all the sky, squeezed into that circle by the bending of light as it enters the water, wobbling with the

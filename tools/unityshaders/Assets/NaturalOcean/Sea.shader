@@ -17,6 +17,7 @@ Shader "NaturalOcean/Sea"
         _OceanDentMove ("OceanDentMove", 2D) = "" {}
         _OceanWake ("OceanWake", 2D) = "" {}
         _OceanWakeMove ("OceanWakeMove", 2D) = "" {}
+        _AirTable ("AirTable", 2D) = "" {}
         _WeatherShadowMap ("WeatherShadowMap", 2D) = "" {}
     }
     SubShader
@@ -43,6 +44,7 @@ Shader "NaturalOcean/Sea"
             #define hlslcc_mtx4x4unity_MatrixV transpose(UNITY_MATRIX_V)
             #define SampleLod(S, uv, lod) S.SampleLevel(sampler##S, uv, lod)
             #define SampleFlat(S, uv) S.SampleLevel(sampler##S, uv, 0.0)
+            #define SampleMipped(S, uv) S.Sample(sampler##S, uv)
             #define SampleGradient(S, uv, dx, dy) S.SampleGrad(sampler##S, uv, dx, dy)
             #define Mod(x, y) ((x) - (y) * floor((x) / (y)))
             #define GreaterThan(a, b) ((a) > (b))
@@ -114,6 +116,10 @@ Shader "NaturalOcean/Sea"
             float4 _OceanSunTint;     // rgb: the sun's light on the sea (as light); w: the height of the waves (the mean of the highest third, m)
             float4 _OceanSkyTop;     // rgb: the sky overhead (as light); w: how grey the sky is (0 clear, 1 overcast)
             float4 _OceanSkyLow;     // rgb: the sky at the horizon; w: how far one can see along the sea (m)
+            float4 _AirScatter;     // the world's air (Keystone's WorldAir.cs, Hand): what a metre of it scatters at the bottom, red green blue, and of haze
+            float4 _AirHigh;     // over what heights the two thin out by e (m); the top of the air; the world's radius
+            float4 _AirShown;     // how far the haze throws light ahead; how bright the game shows its air; how much of its colour the air's thinning of light keeps; 1: the game lays this air on its land (Scatterer)
+            float4 _OceanAirSun;     // the way to the sun (at night too, when _OceanSun is the Mun)
             float4 _OceanWater;     // rgb: what a deep sea sends back of white light; w: how far down the bottom can still be seen (m)
             float4 _UnderwaterFogColor;     // the game's own: the colour it fogs things with under water (as numbers for the screen)
             float4 _WeedUp;     // which way is up at the point of the sea under the camera, in the planet's own turning frame; w: the sea's radius, m
@@ -159,6 +165,7 @@ Shader "NaturalOcean/Sea"
             Texture2D _OceanMirror; SamplerState sampler_OceanMirror;     // that picture, half size, with smaller copies
             Texture2D _OceanScene; SamplerState sampler_OceanScene;     // what the camera had drawn before the sea (the ground and what stands on it)
             Texture2D _CameraDepthTexture; SamplerState sampler_CameraDepthTexture;
+            Texture2D _AirTable; SamplerState sampler_AirTable;     // the air's light: below, the sunlight that comes through to a place; above, what has been scattered there twice and more
             Texture2D _OceanFarDepth; SamplerState sampler_OceanFarDepth;     // where the game draws with two cameras (OpenGL): the far camera's depth picture, kept for the near camera's sea (Sea.cs, FarDepth)
             Texture2D _OceanFarScene; SamplerState sampler_OceanFarScene;     // and that camera's picture as it was before it drew its own sea
 
@@ -895,6 +902,34 @@ Shader "NaturalOcean/Sea"
                 return seen;
             }
 
+            // The light of a place so far off as it is seen from the eye (from the planet's middle) through the air between, as the game shows
+            // its own land there. Scatterer's haze as Keystone's WorldAir has it: sunlight scattered once on the way, and what has been
+            // scattered already, at five places on the way; and put together with the place's own light as Scatterer does it, which is taken
+            // back through the film's curve to the light that made it, thinned, the air's light added, and the sum shown by the curve again.
+            float3 airAlong(float3 eye, float3 way, float far, float3 own)
+            {
+                float3 tau = ((float3)(0.0)), sum = ((float3)(0.0));
+                float c = dot(way, _OceanAirSun.xyz), g = _AirShown.x, g2 = g * g, seg = far / 5.0;
+                float ofAir = 0.1875 * (1.0 + c * c), ofHaze = 0.53 * 0.375 * (1.0 - g2) * (1.0 + c * c) / ((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+                { [loop] for (int k = 0; k < 5; k++)
+                {
+                    float3 p = eye + way * (seg * (float(k) + 0.5));
+                    float r = length(p), h = max(r - _AirHigh.w, 0.0), sunUp = dot(p, _OceanAirSun.xyz) / r, q = sqrt(clamp(abs(sunUp), 0.0, 1.0));
+                    float3 air = _AirScatter.rgb * exp(-h / _AirHigh.x);
+                    float haze = _AirScatter.w * exp(-h / _AirHigh.y);
+                    // (the table: finer near the ground and near the horizon)
+                    float2 at = float2(((sunUp < 0.0 ? -q : q) * 0.5 + 0.5) * (127.0 / 128.0) + 0.5 / 128.0, (sqrt(clamp(h / _AirHigh.z, 0.0, 1.0)) * 47.0 + 0.5) / 96.0);
+                    float3 taken = (air + ((float3)(1.111 * haze))) * seg;
+                    sum += exp(-tau - taken * 0.5) * seg * ((air * ofAir + ((float3)(haze * ofHaze))) * SampleLod(_AirTable, at, 0.0).rgb + (air + ((float3)(haze))) * SampleLod(_AirTable, at + float2(0.0, 0.5), 0.0).rgb);
+                    tau += taken;
+                } }
+                float3 left = exp(-tau);
+                left = lerp(((float3)(dot(left, ((float3)(1.0 / 3.0))))), left, _AirShown.z);
+                float3 y = min(pow(max(own, ((float3)(0.0))), ((float3)(1.0 / 2.2))), ((float3)(1.2))), a = 10.64 - 8.67 * y, b = 22.82 * y - 1.0;
+                float3 x = (sqrt(b * b + 10.952 * a * y) + b) / (2.0 * a) * left + 3.0 * _AirShown.y * float3(1.0, 0.986, 0.963) * sum;
+                return pow(x * (10.64 * x + 1.0) / (x * (8.67 * x + 22.82) + 2.738), ((float3)(2.2)));
+            }
+
             // The sky a given way, to be mirrored: the real one where the last picture shows it (with its clouds, the land, whatever
             // burns), a plain one where it does not, made to meet the real one at the horizon where the horizon was in the picture.
             float3 skyMirrored(float3 way, float3 up, float sigma)
@@ -1014,6 +1049,25 @@ Shader "NaturalOcean/Sea"
                         slope += (r > 1e-4 ? d / r : ((float2)(0.0))) * 0.55 * env * cos(314.16 * x);
                     } } }
                 return slope;
+            }
+
+            // A map read as a smooth curve through its sixteen nearest points (a cubic B-spline) by four of the card's own blended
+            // reads (Sigg and Hadwiger, GPU Gems 2, chapter 20): `size` points across, at its finest. Where the card's blend of the four
+            // nearest leaves straight runs between the points, this is round; it smooths a little (a lone point of 1 among noughts
+            // comes out 0.44).
+            float4 smoothRead(Texture2D map, SamplerState samplermap, float2 uv, float size)
+            {
+                float2 p = uv * size - 0.5;
+                float2 i = floor(p), f = p - i;
+                float2 f2 = f * f, f3 = f2 * f;
+                float2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+                float2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+                float2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+                float2 w3 = f3 / 6.0;
+                float2 g0 = w0 + w1, g1 = w2 + w3;
+                float2 a = (i - 0.5 + w1 / g0) / size, b = (i + 1.5 + w3 / g1) / size;
+                return g0.y * (g0.x * SampleLod(map, a, 0.0) + g1.x * SampleLod(map, float2(b.x, a.y), 0.0))
+                     + g1.y * (g0.x * SampleLod(map, float2(a.x, b.y), 0.0) + g1.x * SampleLod(map, b, 0.0));
             }
 
             // How much weather lies along so many metres of a line that climbs mu a metre, where the weather thins out by e every
@@ -1475,7 +1529,14 @@ Shader "NaturalOcean/Sea"
                 {
                     float span = _FoamReach.y * Pick(_FoamTexel, l);
                     float inside = 1.0 - smoothstep(0.34, 0.42, out_ / span);
-                    { [loop] for (int once = inside > 0.0 ? 0 : 1; once < 1; once++)
+                    // (Where the next finer map reaches all the way here, it takes this one's place whole (each map's white, depth of bubbles
+                    // and spacing are mixed in by how far inside its reach a pixel is, the finest last): this one is not read at all. Each
+                    // pixel read every map that reached it, the coarsest first, and threw the coarser reads away; with the coarse maps read
+                    // smooth (below) that cost some 1.3 ms a frame over a sea seen straight down from 800 m, 2026-11-10, from the Windows PC.
+                    // The same picture, but for rounding. The development build's test 79 reads them all, as before, to time it.)
+                    float finer = l > 0 ? 1.0 - smoothstep(0.34, 0.42, out_ / (_FoamReach.y * Pick(_FoamTexel, max(l - 1, 0)))) : 0.0;
+                    finer *= step(0.5, abs(_OceanShore.y - 69.0));
+                    { [loop] for (int once = inside > 0.0 && finer < 1.0 ? 0 : 1; once < 1; once++)
                     {
                         float2 at = l == 0 ? _FoamAtA.xy : l == 1 ? _FoamAtA.zw : l == 2 ? _FoamAtB.xy : _FoamAtB.zw;
                         float2 uv = at + spot / span;
@@ -1485,9 +1546,20 @@ Shader "NaturalOcean/Sea"
                         // (Fresh froth is not a sheet with a clean edge, "a floe of snow" from a mast: it is torn at its edge into tongues and
                         // fingers a metre or two long, with holes, as the breaker throws it and the water under it boils. So where a patch is
                         // fresh, its map is read pulled about by a pattern of a metre or so as well, by up to three of its points.)
-                        // (the development build's test 61 leaves this out, to compare)
-                        float fresh = smoothstep(0.35, 0.75, wide) * step(0.5, abs(_OceanShore.y - 61.0));
-                        float here = SampleGradient(_OceanFoamMap, uv + (shake * 0.9 + tear * 2.2 * fresh) * (coarse / _FoamReach.y), dx / span, dy / span)[l];
+                        // (the development build's test 61 leaves this out, to compare: _OceanShore.y is the test less ten. Until 2026-11-10 this
+                        // was weighed against 61, test 71, and test 61 left nothing out.)
+                        float fresh = smoothstep(0.35, 0.75, wide) * step(0.5, abs(_OceanShore.y - 51.0));
+                        float2 torn = uv + (shake * 0.9 + tear * 2.2 * fresh) * (coarse / _FoamReach.y);
+                        float here = SampleGradient(_OceanFoamMap, torn, dx / span, dy / span)[l];
+                        // (The coarser maps read smooth where they are drawn enlarged (2026-11-10, from the Windows PC). Read by the card's
+                        // own blend of the four nearest points, the white's outline ran straight along the map's rows and columns between
+                        // them: from a plane 800 m up, clusters of white blocks with stepped edges, 8 to 32 m to a step, where the finest map
+                        // beside them has its patches' edges round. Read as a smooth curve through the sixteen nearest (smoothRead), the
+                        // white stays where it was and its outline is round and torn as the finest map's. The development build's test 76
+                        // reads them as before, to compare.)
+                        float smoothly = coarse * step(0.5, float(l)) * step(0.5, abs(_OceanShore.y - 66.0));
+                        { [loop] for (int once2 = smoothly > 0.001 ? 0 : 1; once2 < 1; once2++)
+                            here = lerp(here, smoothRead(_OceanFoamMap, sampler_OceanFoamMap, torn, _FoamReach.y)[l], smoothly); }
                         here = lerp(here, smoothstep(0.06, 0.3, here) * max(here, 0.5), coarse * step(0.5, float(l)));
                         white = lerp(white, here, inside);
                         mapCoarse = lerp(mapCoarse, smoothstep(12.0, 28.0, Pick(_FoamTexel, l)), inside);
@@ -1685,14 +1757,19 @@ Shader "NaturalOcean/Sea"
                 // it for its length than one along the ground does: the thickness met is worked out for the line from the camera down
                 // to the sea. Its light is the sky's just over the horizon that way, taken from last frame's picture where that
                 // shows it. In a gale spray thickens the air near the water besides.
+                // (Just over the horizon, and from high up that lies lower than level: on Kerbin 8 degrees from 6.5 km. Until 2026-12-24
+                // the sky four degrees over level was taken from any height, which from an aeroplane is the deep blue high over the
+                // horizon: the sea was the very dark slab said above, with a ruled line for a horizon.)
                 float camHigh = max(dot(_WorldSpaceCameraPos - _OceanMid.xyz, up), 1.0);
-                float thickness = far / 18000.0 * (5600.0 / camHigh) * (1.0 - exp(-camHigh / 5600.0)) + far / max(_OceanSkyLow.w, 1000.0) * exp(-camHigh / 250.0);
-                float seen = exp(-thickness);
-                float horizonThere;
+                float spray = far / max(_OceanSkyLow.w, 1000.0) * exp(-camHigh / 250.0);
+                float horizonThere, dip = sqrt(clamp(2.0 * camHigh / (_OceanMid.w + camHigh), 0.0, 0.9));
                 float3 ahead2 = -V - up * dot(-V, up);
-                float3 airLight = lastSeen(normalize(normalize(ahead2 + up * 1e-5) + up * 0.07), 4.0, horizonThere);
+                float3 airLight = lastSeen(normalize(normalize(ahead2 + up * 1e-5) + up * (0.07 - dip)), 4.0, horizonThere);
                 airLight = lerp(_OceanSkyLow.rgb, airLight, horizonThere);
-                colour = lerp(airLight, colour, seen);
+                // Where the game lays its own haze on the land (Scatterer), the sea takes the same, worked out as that is: at the shore the
+                // two are one, near and far, at noon and at dusk.
+                if (_AirShown.w > 0.5) colour = lerp(airLight, airAlong(up * (_OceanMid.w + camHigh), -V, far, colour), exp(-spray));
+                else colour = lerp(airLight, colour, exp(-spray - far / 18000.0 * (5600.0 / camHigh) * (1.0 - exp(-camHigh / 5600.0))));
 
                 // ---- from under the water. Looked at from below, the surface is two things. Straight up and for 48 degrees round is a
                 // window: all the sky, squeezed into that circle by the bending of light as it enters the water, wobbling with the

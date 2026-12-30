@@ -56,7 +56,7 @@ namespace NaturalOcean
 
     static class Ocean
     {
-        public const string Version = "0.4.1";
+        public const string Version = "0.4.2";
         public static Mod Page;
         public static Toggle On, Others, Float, Weeds;
         public static Slider Rough, Clear;
@@ -203,10 +203,21 @@ namespace NaturalOcean
         public static float Test;
         static readonly int idWeatherShadowSun = Shader.PropertyToID("_WeatherShadowSun");
         static readonly int idDayEye = Shader.PropertyToID("_NaturalLightDayEye");
+        /// <summary>The clouds' own light as the weather mod draws them, over the sky a little above the horizon, and how much of it they hide; false where none has been said for ten seconds.</summary>
+        static bool Deck(out Color light, out float covers)
+        {
+            light = Keystone.Weather.CloudLight; covers = Keystone.Weather.CloudLightCover;
+            return Keystone.Weather.There && Time.unscaledTime - Keystone.Weather.CloudLightAt < 10f;
+        }
         static readonly int idWorld = Shader.PropertyToID("_NaturalLightWorld"), idWorldLight = Shader.PropertyToID("_NaturalLightWorldLight");
+        /// <summary>The far sea in the same haze as the land beside it, where Scatterer lays one on the land (2026-12-24; off: the
+        /// sky's light over the horizon, thicker the further, as before).</summary>
+        internal static bool HazeAsLand = true;
         /// <summary>How bright the Mun (or another world) shows on the sea when it is the sea's light just now; 0 when the sun is (for the readout and tests).</summary>
         internal static float MoonNow;
 #if DEV
+        /// <summary>(Development build: "off" puts the sea's haze back as it was before 2026-12-24.)</summary>
+        public static string LandsHaze(string v) { HazeAsLand = (v ?? "").Trim() != "off"; return "the sea in " + (HazeAsLand ? "the land's haze" : "its own"); }
         /// <summary>(Development build: "off" leaves Scatterer's sea running, drawn with nothing showing, as until 2026-11-05; "always" stops it while this one is drawn on any graphics system, OpenGL too, as from 2026-11-05 to 11-07; anything else stops it on Direct3D only, as now (OtherSeas.StopsHere).)</summary>
         public static string StopScatterer(string v)
         {
@@ -219,6 +230,8 @@ namespace NaturalOcean
         /// <summary>(Development build: the seabed's jobs, timed: see Seabed.Jobs.)</summary>
         public static string SeabedJobs() => Seabed.Jobs();
         public static string SeabedGate(string v) { Seabed.GateSweep = (v ?? "").Trim() != "off"; return "the seabed swept " + (Seabed.GateSweep ? "now and then while its points come in" : "all the while, as before 2026-10-20"); }
+        /// <summary>(Development build: "1", the seaweed says it stands still on the screen, as until 2026-11-23; anything else, the camera's motion alone, as now: see Weed.Make.)</summary>
+        public static string WeedMotion(string v) { Weed.StillOnScreen = (v ?? "").Trim() == "1"; return "the seaweed " + (Weed.StillOnScreen ? "said to stand still on the screen (ForceNoMotion), as until 2026-11-23" : "left to the camera's motion, as now"); }
         /// <summary>(Development build: what is done with the other seas just now, OtherSeas.Report.)</summary>
         public static string Others() => OtherSeas.Report;
         /// <summary>(Development build: a blow on the sea so many km ahead of the camera, "25", or "25 1680" with its megajoules (as
@@ -1004,8 +1017,20 @@ namespace NaturalOcean
             // ---- the light: the sun as the game has it, the sky by how high the sun stands, both as the weather leaves them
             Vector3d toSun = Planetarium.fetch != null && Planetarium.fetch.Sun != null ? ((Vector3d)Planetarium.fetch.Sun.position - (Vector3d)near.transform.position).normalized : upScene;
             float sunUp = (float)Vector3d.Dot(toSun, upScene);
+            // (the game's own haze, Scatterer's: the sea takes it as the land beside it does; ocean.glsl, airAlong)
+            Keystone.WorldAir air = Keystone.WorldAir.Of(body);
+            if (!(HazeAsLand && air.Scatterers && air.Hand(m, R, 1f))) m.SetVector("_AirShown", Vector4.zero);
+            m.SetVector("_OceanAirSun", new Vector4((float)toSun.x, (float)toSun.y, (float)toSun.z, 0f));
             Light sunLight = Sun.Instance != null ? Sun.Instance.sunLight : null;
             Color sunTint = sunLight != null ? sunLight.color * Mathf.Min(sunLight.intensity, 1.5f) : Color.white;
+            // (and as the air leaves it, against how it leaves the sun's light from overhead: the game's light is the sun's above the
+            // air, and Scatterer reddens it for the land by itself. Until then the sun's path on the sea at sunset was cold white
+            // between golden clouds.)
+            if (HazeAsLand && air.Scatterers && air.Ready)
+            {
+                Color here = air.Through(0f, sunUp), overhead = air.Through(0f, 1f);
+                sunTint = new Color(sunTint.r * here.r / Mathf.Max(overhead.r, 0.01f), sunTint.g * here.g / Mathf.Max(overhead.g, 0.01f), sunTint.b * here.b / Mathf.Max(overhead.b, 0.01f), 1f);
+            }
             float daylight = Mathf.Clamp01(sunUp * 5f + 0.15f), dusk = Mathf.Clamp01(1f - sunUp * 4f);
             WeatherShade shade = Keystone.Weather.There ? Keystone.Weather.Shade(body, (Vector3d)near.transform.position, toSun, ut) : new WeatherShade { Sun = 1f, Sky = 1f, Grey = 0f };
             Color top = new Color(0.035f, 0.11f, 0.32f) * daylight, low = Color.Lerp(new Color(0.36f, 0.50f, 0.68f), new Color(0.62f, 0.42f, 0.30f), dusk * 0.7f) * daylight;
@@ -1024,6 +1049,15 @@ namespace NaturalOcean
             float greyLow = low.grayscale * 0.85f * Mathf.Lerp(1f, FlatLow, flat), greyTop = greyLow * Mathf.Lerp(2.6f, FlatTop, flat);
             top = Color.Lerp(top, new Color(greyTop, greyTop, greyTop * 1.04f), shade.Grey) * shade.Sky;
             low = Color.Lerp(low, new Color(greyLow, greyLow, greyLow * 1.03f), shade.Grey) * shade.Sky;
+            // (Since 2026-12-24: under a closed sky that the weather mod draws itself, the sky the sea mirrors is that one, as bright as it
+            // is drawn (Keystone's Weather.CloudLight: the clouds' own light, six to thirty-five degrees up): a little less of it at the
+            // horizon, a little more overhead. By the weather's number alone the sea mirrored a sky three to five times as bright as the
+            // one over it, and its surf stood eight times as bright as the clouds.)
+            if (Deck(out Color deck, out float covers))
+            {
+                float closed = Mathf.InverseLerp(0.7f, 0.95f, covers) * (1f - dusk * dusk * dusk);
+                top = Color.Lerp(top, deck * 1.25f, closed); low = Color.Lerp(low, deck * 0.9f, closed);
+            }
             // (and as far as Natural Light's eye is open for cloud in the light itself, in stops, where no film is at work there (its
             // FilmLook.LightEye, since 2026-11-11; nought with TUFX, without Natural Light or with an older one): it makes the
             // sky's light so much stronger, and the sea's own sky goes with it. Without this the sky over a sea in rain was lifted
@@ -1974,7 +2008,13 @@ namespace NaturalOcean
         /// There it is left running, drawn with nothing showing, as until 2026-11-05: the blue band it was stopped for was Natural
         /// Light's veil, mended there.)
         /// </summary>
-        internal static bool StopsHere => Stopping && (EvenOnOpenGL || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11);
+        internal static bool StopsHere => Stopping && (EvenOnOpenGL || !OnRetooled && SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11);
+        /// <summary>
+        /// (Since 0.4.2.) KSP Retooled, the game on a newer Unity: Scatterer's sea is left running there, drawn with nothing showing, as on
+        /// OpenGL. Stopped as a flight began with the game's own upscaling on (DLSS), the whole picture was black but for the game's
+        /// buttons, from the see-through things on, until this sea was switched off (a player's report of 2026-12-29).
+        /// </summary>
+        internal static bool OnRetooled = Versioning.version_major == 1 && Versioning.version_minor >= 13;
 
         public static void Away(CelestialBody body)
         {
@@ -1996,7 +2036,6 @@ namespace NaturalOcean
                     Type t = a.assembly != null ? a.assembly.GetType("Scatterer.OceanNode", false) : null;
                     if (t != null)
                     {
-                        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
                         scatterers = t; scatterersMaterial = t.GetField("m_oceanMaterial", Any);
                         scatterersUnder = t.GetField("underwaterMode", Any); scatterersIs = t.GetField("isUnderwater", Any);
                         scatterersToggle = t.GetMethod("toggleUnderwaterMode", Any, null, Type.EmptyTypes, null);
@@ -2077,6 +2116,7 @@ namespace NaturalOcean
             if (canStop && (!StopsHere || Sea.Test == 62f)) MakeAgain();
             else if (canStop && Time.unscaledTime - madeAgainAt > 10f)
                 for (int i = found.Count - 1; i >= 0; i--) if (Stop(found[i], body)) found.RemoveAt(i);
+            foreach (object manager in stopped) if (manager != null) Haze(manager, false);
             faded.Clear(); nodes.Clear();
             if (scatterers != null && scatterersMaterial != null)
                 foreach (UnityEngine.Object node in found)
@@ -2114,6 +2154,7 @@ namespace NaturalOcean
                 managerOcean.SetValue(manager, null);
                 UnityEngine.Object.Destroy(sea);
                 if (!stopped.Contains(manager)) stopped.Add(manager);
+                Haze(manager, false);
                 return true;
             }
             catch (Exception e)
@@ -2123,6 +2164,43 @@ namespace NaturalOcean
                 return false;
             }
         }
+
+        /// <summary>
+        /// Scatterer's haze over a world told whether that world has a sea of Scatterer's. Its haze is laid on by a copy of the picture
+        /// and one of how far off everything is. Over a world with a sea both are the ones the sea makes as it is drawn (Scatterer's
+        /// OceanCommandBuffer); over one without, the haze makes the first itself and takes the camera's own depths. With the sea
+        /// stopped and the haze not told, there was nothing for it to read: on Direct3D the land had no haze at all, hills 40 km off
+        /// as clear and dark as near ones, beside clouds that had it (from 2026-11-05 to 2026-12-24); on OpenGL the whole picture
+        /// was black. It is told by the two things Scatterer itself sets as it makes the haze, its material's keyword and its drawer's
+        /// own mark, and what the drawer has made for each camera is made again. Seen to once a second (Scatterer sets the keyword anew when the card has lost its pictures).
+        /// </summary>
+        static void Haze(object manager, bool sea)
+        {
+            try
+            {
+                object sky = managerSky.Invoke(manager, null);
+                object held = sky?.GetType().GetField("localScatteringContainer", Any)?.GetValue(sky);
+                if (held == null) return;
+                if (held.GetType().GetField("material", Any)?.GetValue(held) is Material m && m != null && m.IsKeywordEnabled("CUSTOM_OCEAN_ON") != sea)
+                {
+                    m.EnableKeyword(sea ? "CUSTOM_OCEAN_ON" : "CUSTOM_OCEAN_OFF"); m.DisableKeyword(sea ? "CUSTOM_OCEAN_OFF" : "CUSTOM_OCEAN_ON");
+                    m.SetInt("_ZwriteVariable", sea ? 1 : 0);
+                }
+                object drawer = held.GetType().GetField("screenSpaceScattering", Any)?.GetValue(held);
+                FieldInfo mark = drawer?.GetType().GetField("hasOcean", Any);
+                if (mark == null || (bool)mark.GetValue(drawer) == sea) return;
+                mark.SetValue(drawer, sea);
+                // (what it has made for each camera was made for the other case: taken away, and made again as the camera next draws)
+                if (drawer.GetType().GetField("cameraToScatteringCommandBuffer", Any)?.GetValue(drawer) is System.Collections.IDictionary each)
+                {
+                    foreach (object one in each.Values) if (one is UnityEngine.Object o && o != null) UnityEngine.Object.DestroyImmediate(o);
+                    each.Clear();
+                }
+            }
+            catch (Exception e) { if (!hazeSaid) { hazeSaid = true; Debug.Log("[Natural Ocean] Scatterer's haze could not be told whether there is a sea (" + e.Message + ")"); } }
+        }
+        static bool hazeSaid;
+        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
 
         /// <summary>
         /// (Since 0.3.0.) The seas stopped, made again as Scatterer makes them (its manager's own way: a sea of the kind its settings
@@ -2148,6 +2226,7 @@ namespace NaturalOcean
                         nodeInit.Invoke(sea, new object[] { manager });
                         object sky = managerSky.Invoke(manager, null);
                         if (sky != null && skyOceanUniforms != null) skyOceanUniforms.Invoke(sky, null);
+                        Haze(manager, true);
                         madeAgainAt = Time.unscaledTime;
                     }
                     catch (Exception e) { Debug.Log("[Natural Ocean] Scatterer's sea could not be made again (" + e.Message + ")"); }
