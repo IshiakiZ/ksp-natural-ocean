@@ -36,7 +36,7 @@ An ocean with waves, foam, surf and splashes.
 
 * KSP 1.12.x
 * [Keystone](https://github.com/IshiakiZ/ksp-keystone)
-* [Natural Weather](https://github.com/IshiakiZ/ksp-natural-weather) if you want waves that follow the weather's wind. Without it, there's a light breeze.
+* [Natural Weather](https://github.com/IshiakiZ/ksp-natural-weather) if you want waves that follow the weather's wind, since without it there's only a light breeze
 
 ## Install
 
@@ -48,7 +48,7 @@ Press Alt+K: wave strength, water clarity, seaweed, and whether crafts ride the 
 
 ## Good to know
 
-* I can only test on one PC: Windows 11 with an RTX 4080 Super. Tell me how it runs on yours.
+* I can only test on one PC (Windows 11 with an RTX 4080 Super), so tell me how it runs on yours.
 * While it's on, it hides the game's ocean and Scatterer's.
 * I haven't tried it with other mods that change the water.
 
@@ -60,4 +60,4 @@ More in the [wiki](https://github.com/IshiakiZ/ksp-natural-ocean/wiki).
 
 ## License
 
-[CC BY 4.0](LICENSE). Use it, change it and share it, as long as you credit Ishiaki and link back here.
+[CC BY 4.0](LICENSE): use it, change it and share it, as long as you credit Ishiaki and link back here.
