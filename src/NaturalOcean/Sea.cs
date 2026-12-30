@@ -56,7 +56,7 @@ namespace NaturalOcean
 
     static class Ocean
     {
-        public const string Version = "0.4.2";
+        public const string Version = "0.4.3";
         public static Mod Page;
         public static Toggle On, Others, Float, Weeds;
         public static Slider Rough, Clear;
@@ -116,25 +116,25 @@ namespace NaturalOcean
         public static void Setup()
         {
             if (Page != null && Kit.Find("Natural Ocean") == Page) return;
-            Page = Kit.Register("Natural Ocean", Version, "A sea of its own: waves raised by the wind the weather has, swell from elsewhere, foam where they break.");
-            On = Page.Toggle("on", "Natural Ocean", true, "Off: the sea as the game (or another mod) draws it.");
-            Rough = Page.Slider("rough", "How rough", 1f, 0f, 2f, "x", 2, "The wind the sea is given, against the wind the weather has: 1 as it is; 0 a flat calm; 2 twice the wind (waves four times as high).");
+            Page = Kit.Register("Natural Ocean", Version, "Realistic ocean with waves, foam and spray.");
+            On = Page.Toggle("on", "Natural Ocean", true);
+            Rough = Page.Slider("rough", "Wave strength", 1f, 0f, 2f, "x", 2);
             Fine(true);
-            Whitecaps = Page.Slider("white", "How much of it breaks white", 1f, 0f, 3f, "x", 2, "How much of the sea is white with breaking water at a moment, against what the wind makes it: 1 as measured at sea; 0, none.");
-            FoamClears = Page.Slider("foamclears", "How fast the foam clears in a gale", 1f, 0.25f, 3f, "x", 2, "How fast the last thin foam goes in a whole gale, against light airs. Less leaves more of a storm's sea pale: at 0.25 half to three quarters of it, where real seas (and 1) have about a tenth white at most.");
-            FoamRows = Page.Slider("foamrows", "Foam drawn into rows", 1f, 0f, 2f, "x", 2, "How strongly the wind's rolls gather the foam into rows down the wind, in a strong wind: 0, none.");
-            CrestCurl = Page.Slider("curl", "How far breaking crests go over", 1f, 0f, 1.5f, "x", 2, "How far a breaking crest curls over: 0, not at all.");
-            CrestLip = Page.Slider("lip", "How big a breaking crest's lip is", 0.33f, 0.1f, 0.66f, "", 2, "How large the lip a breaking crest throws is, against how high that size of wave runs (the mean of its highest third).");
-            SprayMuch = Page.Slider("spray", "How much spray", 1f, 0f, 3f, "x", 2, "Spray blown off the crests in a wind, and thrown off a hull going fast through the water: 1 as the wind and the speed have it; 0, none (and no splashes where things strike the water either).");
+            Whitecaps = Page.Slider("white", "Whitecaps", 1f, 0f, 3f, "x", 2);
+            FoamClears = Page.Slider("foamclears", "Foam fade speed", 1f, 0.25f, 3f, "x", 2);
+            FoamRows = Page.Slider("foamrows", "Foam streaks", 1f, 0f, 2f, "x", 2);
+            CrestCurl = Page.Slider("curl", "Wave curl", 1f, 0f, 1.5f, "x", 2);
+            CrestLip = Page.Slider("lip", "Wave lip size", 0.33f, 0.1f, 0.66f, "", 2);
+            SprayMuch = Page.Slider("spray", "Spray", 1f, 0f, 3f, "x", 2);
             Fine(false);
-            Clear = Page.Slider("clear", "How clear the water is", 1f, 0.3f, 3f, "x", 2, "How far down the bottom can be seen: 1 clear coastal water, about twelve metres.");
+            Clear = Page.Slider("clear", "Water clarity", 1f, 0.3f, 3f, "x", 2);
             Fine(true);
-            LightUnder = Page.Slider("rays", "Sunlight under the water", 1f, 0f, 2f, "x", 2, "With the camera under water, how much of the sun's light gathered by the waves shows: the lines of light on what is under water, and the shafts. 0, none.");
-            LensClimb = Page.Slider("climbs", "How far the water climbs the camera's glass", 2.2f, 0.5f, 8f, " mm", 1, "With the camera half in the water, how far up its glass the water climbs at its edge: the dark thread along the line, two or three millimetres on a wet wall.");
+            LightUnder = Page.Slider("rays", "Underwater sun rays", 1f, 0f, 2f, "x", 2);
+            LensClimb = Page.Slider("climbs", "Water on the lens edge", 2.2f, 0.5f, 8f, " mm", 1);
             Fine(false);
-            Float = Page.Toggle("float", "Craft ride the waves", true, "What floats is lifted and dropped by the waves that are drawn, and kerbals swim on them. Off: everything floats on a flat sea at the level the game knows, and the waves pass through it.");
-            Weeds = Page.Toggle("weed", "Seaweed", true, "Grass and weed on the bottom where the water is one to eleven metres deep: plants near the camera, dark beds from afar.");
-            Others = Page.Toggle("others", "Put other seas out of sight", true, "Where this sea is drawn, the game's own sea is not, and Scatterer's is drawn with nothing of it showing (Scatterer's settings are not touched; it goes on working its sea out, which costs a little: switching its sea off in Scatterer's own settings saves that).");
+            Float = Page.Toggle("float", "Craft ride the waves", true);
+            Weeds = Page.Toggle("weed", "Seaweed", true);
+            Others = Page.Toggle("others", "Hide stock and Scatterer oceans", true);
             // (where the water stands, for every mod through Keystone: a Keystone older than 0.9.0 has no such place, and the mods that
             // want it look this mod up by name as before)
             try { Provide(); } catch (Exception) { }
