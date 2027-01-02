@@ -1,21 +1,22 @@
 Natural Ocean @VERSION@
 for Kerbal Space Program 1.12.x
 
-An ocean with waves, foam, surf and splashes.
+Gives KSP a real ocean with waves, foam, surf and splashes.
 
 INSTALL
   1. Get Keystone, which it needs: https://github.com/IshiakiZ/ksp-keystone/releases/latest
   2. Copy the NaturalOcean folder into your KSP's GameData folder, next to Keystone.
-  To remove it, delete that folder.
+  If you want to remove it, just delete that folder.
 
-  With Natural Weather, the waves follow the wind.
+  If you have Natural Weather, the waves follow its wind.
 
 SETTINGS
   Press Alt-K (Option-K on a Mac) and open Natural Ocean.
 
 It takes the place of Scatterer's ocean and doesn't change Scatterer's settings.
-Tested on one PC: Windows 11, RTX 4080 Super.
+I can only test on one PC (Windows 11 with an RTX 4080 Super), so tell me how it runs on yours.
 
-Feedback: press Feedback on the mod's page in Keystone, or open an issue on the page below.
+If you want to send feedback, press Feedback on the mod's page in Keystone or open an issue on
+the page below.
 
 More: https://github.com/IshiakiZ/ksp-natural-ocean

@@ -41,6 +41,8 @@ namespace NaturalOcean
         Vector3 mid, first, up, second;
         float cell;
         readonly Vector2[] at = new Vector2[Rings]; // each ring's middle on the sea's axes, from the point under the camera, m
+        /// <summary>(0.4.4) How much of this sea is there, 0 to 1: from high up it goes over to the picture of the whole planet (Sea.ShownFrom).</summary>
+        public float Shown = 1f;
         /// <summary>How far a point of the mesh can be moved from where it lies by the waves, a crest's curl and a blow's dent, m (Sea may set it each frame; the default is ample).</summary>
         public float Reach = 30f;
 
@@ -53,6 +55,7 @@ namespace NaturalOcean
         Camera[] all = new Camera[16];
         readonly bool[] seen = new bool[Tiles * Tiles];
         float pushed = 1f, radius = 600000f;          // (the outermost rim pushed out to the horizon by so many times; the sea's radius, m: as Sea gave the material)
+        static readonly int idDepthBy = Shader.PropertyToID("_OceanDepthBy");
         static readonly int idAxisB = Shader.PropertyToID("_OceanAxisB"), idMid = Shader.PropertyToID("_OceanMid");
 
         public Surface(Shader shader)
@@ -273,6 +276,9 @@ namespace NaturalOcean
 #endif
             if (laidFrame != Time.frameCount || !showing || !Flight(cam, out _)) { WatchEnd(cam); return; }
             if (cutFrame != Time.frameCount) Cut();
+            // (each camera's own: what turns its picture of depths into metres)
+            Vector2 by = Sea.DepthBy(cam);
+            Material.SetVector(idDepthBy, new Vector4(by.x, by.y, Shown, 0f));
 #if DEV
             // (how far this camera has gone, turned and widened since the tiles were chosen for it)
             if (Flight(cam, out int lagOf) && lagOf < 2 && cutFrame == Time.frameCount)

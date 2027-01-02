@@ -358,8 +358,8 @@ namespace NaturalOcean
         /// <summary>
         /// The small copy of the white as just worked out, read back from the graphics card: `SeenAcross` points each way,
         /// four numbers a point (one for each map, 0 to 255). Read here, before the frame's drawing has begun, it costs next
-        /// to nothing (in the middle of a frame the same reading waits for the graphics card to finish everything). Null
-        /// until there is one.
+        /// to nothing (in the middle of a frame the same reading waits for the graphics card to finish everything, null
+        /// until there is one).
         /// </summary>
         public Unity.Collections.NativeArray<Color32> Seen(out bool there)
         {
@@ -515,7 +515,7 @@ namespace NaturalOcean
     /// a finer net between them (Worley's cells, 1996: a point is as far into a hole as its nearest scattered dot is nearer
     /// than its second nearest). The numbers are spread evenly from 0 to 1, so that foam asked to be so much there covers
     /// that share of the patch. The second number: the same from other dots; the third: the grain of the bubbles; the
-    /// fourth: slow blotches. The picture repeats without a seam.
+    /// fourth: slow blotches (the picture repeats without a seam).
     /// </summary>
     static class Lacework
     {

@@ -73,7 +73,7 @@ namespace NaturalOcean
             live = inBand.ToArray();
         }
 
-        /// <summary>Every wave's energy for a sea (any thread, not while At runs). Finish must follow.</summary>
+        /// <summary>Every wave's energy for a sea (any thread, not while At runs, Finish must follow).</summary>
         public void Shape(in SeaState sea, double scale, double peak)
         {
             double cell = 2.0 * Math.PI / Side, area = cell * cell;
@@ -127,7 +127,7 @@ namespace NaturalOcean
             Roughness = (float)rough;
         }
 
-        /// <summary>The patch at a moment (seconds), its crests sharpened by so much (1: as much as real water's). Any one thread.</summary>
+        /// <summary>The patch at a moment (seconds), its crests sharpened by so much (1: as much as real water's, any one thread).</summary>
         public void At(double time, float sharp)
         {
             int n = N, all = n * n;

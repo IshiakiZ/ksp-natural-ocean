@@ -4,7 +4,7 @@ Gives KSP a real ocean with waves, foam, surf and splashes.
 
 <picture><source type="image/avif" srcset="src/NaturalOcean/img/natural-ocean-sunrise.avif"><img alt="Sunrise over the ocean" src="src/NaturalOcean/img/natural-ocean-sunrise.webp"></picture>
 
-**Download:** [0.4.3](https://github.com/IshiakiZ/ksp-natural-ocean/releases/latest) · [SpaceDock](https://spacedock.info/mod/4684)
+**Download:** [0.4.4](https://github.com/IshiakiZ/ksp-natural-ocean/releases/latest) · [SpaceDock](https://spacedock.info/mod/4684)
 
 ![The ocean in the game](src/NaturalOcean/img/ocean-tour.jpg)
 

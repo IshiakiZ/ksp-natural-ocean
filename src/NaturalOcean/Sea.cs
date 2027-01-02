@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 
 #if !DEV
 [assembly: KSPAssembly("NaturalOcean", 0, 1)]
-[assembly: KSPAssemblyDependency("Keystone", 0, 11)]
+[assembly: KSPAssemblyDependency("Keystone", 0, 14)]
 #endif
 
 namespace NaturalOcean
@@ -56,8 +56,26 @@ namespace NaturalOcean
 
     static class Ocean
     {
-        public const string Version = "0.4.3";
+        public const string Version = "0.4.4";
         public static Mod Page;
+
+        /// <summary>(0.4.4) Whether a sea is drawn in waves just now, for Keystone's anonymous reports, of the players who send them (its 0.18: an older one has no such word).</summary>
+        internal static void Tell(bool drawn)
+        {
+            if (!asked && Page != null)
+            {
+                asked = true;
+                try
+                {
+                    System.Reflection.MethodInfo says = typeof(Mod).GetProperty("Showing")?.GetSetMethod();
+                    if (says != null) showing = (Action<bool?>)Delegate.CreateDelegate(typeof(Action<bool?>), Page, says);
+                }
+                catch (Exception) { }
+            }
+            showing?.Invoke(drawn);
+        }
+        static bool asked;
+        static Action<bool?> showing;
         public static Toggle On, Others, Float, Weeds;
         public static Slider Rough, Clear;
         // (the fine details, on the page in Keystone's Advanced view: each sets one of the numbers the sea goes by, and as installed
@@ -717,7 +735,8 @@ namespace NaturalOcean
             s.seenWith = cam.projectionMatrix * cam.worldToCameraMatrix;
         }
 
-        void Off(string said)
+        // (others false: whatever other seas there are stay away)
+        void Off(string said, bool others = true)
         {
             Report = said;
             SeaSound.Quiet();
@@ -729,7 +748,35 @@ namespace NaturalOcean
             MirrorOff();
             LensOff();
             for (int n = 0; n < stockUnder.Length; n++) if (stockUnder[n] != null) stockUnder[n].fxOn = true;
-            OtherSeas.Back();
+            if (others) OtherSeas.Back();
+        }
+
+        static CelestialBody fadesOf;
+        static double goesFrom, goneFrom, restFrom;
+        /// <summary>
+        /// (0.4.4) How much of this sea is to be seen from a height, 0 to 1. From high up the game lets a world's ground go over to the picture
+        /// of the whole planet, which has the sea painted on it: on Kerbin from 100 to 120 km, on Eve from 60 to 110, on Laythe from 40 to 110.
+        /// This sea goes over with it. Until 0.4.3 it was cut off at 60 km, and the sea changed its colour and the sun's path on it from one
+        /// frame to the next. "over": so high that the ground is put away altogether, and with it every sea.
+        /// </summary>
+        static float ShownFrom(CelestialBody body, double high, out bool over)
+        {
+            if (fadesOf != body)
+            {
+                fadesOf = body; goesFrom = 50000.0; goneFrom = 60000.0; restFrom = 60000.0;
+                try
+                {
+                    foreach (PQSMod_CelestialBodyTransform t in body.pqsController.GetComponentsInChildren<PQSMod_CelestialBodyTransform>(true))
+                    {
+                        if (t.planetFade == null || t.planetFade.fadeEnd <= t.planetFade.fadeStart || t.planetFade.fadeEnd < 1000f) continue;
+                        goesFrom = t.planetFade.fadeStart; goneFrom = t.planetFade.fadeEnd; restFrom = Math.Max(goneFrom, t.deactivateAltitude);
+                        break;
+                    }
+                }
+                catch (Exception) { }
+            }
+            over = high >= restFrom;
+            return Mathf.Clamp01((float)((goneFrom - high) / (goneFrom - goesFrom)));
         }
 
         void OnDestroy()
@@ -792,6 +839,7 @@ namespace NaturalOcean
 
         void LateUpdate()
         {
+            Ocean.Tell(Drawn);
 #if DEV
             double costFrom = SeaCosts.Now;
             try { Frame(); } finally { SeaCosts.Add("the sea's LateUpdate", costFrom); }
@@ -816,10 +864,18 @@ namespace NaturalOcean
             Vector3d camFrom = (Vector3d)near.transform.position - body.position;
             double high = camFrom.magnitude - R;
             // (from far above, the game's picture of the whole planet has the sea)
-            if (high > 60000.0) { Off("Too high for the sea to be drawn in waves."); return; }
+            float shown = ShownFrom(body, high, out bool over);
+            if (shown <= 0.002f)
+            {
+                Off("Too high for the sea to be drawn in waves.", over);
+                // (between the two, where the ground is still kept but no longer seen, no other sea is let in for some kilometres)
+                if (!over && (Ocean.Others == null || Ocean.Others)) OtherSeas.Away(body);
+                return;
+            }
             if (waves == null) waves = new Waves();
             Ocean.Give(waves);
             if (surface == null) surface = new Surface(shader);
+            surface.Shown = shown;
             if (foam == null) foam = new Foam(foamShader);
             if (seabed == null) seabed = new Seabed();
 
@@ -1110,7 +1166,9 @@ namespace NaturalOcean
             float gustTo = sea.WindTo - 0.5f * Waves.TwinTurn;
             gustDrift += new Vector2(Mathf.Cos(gustTo), Mathf.Sin(gustTo)) * (0.8f * sea.Wind * Mathf.Min(Time.deltaTime, 0.1f));
             gustDrift = new Vector2(Mathf.Repeat(gustDrift.x, 1024f), Mathf.Repeat(gustDrift.y, 1024f));
-            float patchy = sea.Wind < 0.3f ? 0f : 1f - 0.65f * Mathf.SmoothStep(0f, 1f, (sea.Wind - 3f) / 7f);
+            // (In a light air the wind comes and goes over the water; in a breeze it is a quarter more here and a quarter less there. Until
+            // 0.4.4 the roughest patches of a 4 m/s sea were seven times as rough as its calmest, and it lay in blotches.)
+            float patchy = sea.Wind < 0.3f ? 0f : 1f - 0.75f * Mathf.SmoothStep(0f, 1f, (sea.Wind - 1.5f) / 4f);
             // (slicks down the wind: from a breath of wind, most in a light breeze, gone by 8 m/s, when the wind and the breaking
             // mix the film they are made of away (ocean.glsl, the gusts))
             float slicks = Mathf.Clamp01((sea.Wind - 0.7f) / 1.3f) * Mathf.Clamp01((8f - sea.Wind) / 3f);
@@ -1282,15 +1340,28 @@ namespace NaturalOcean
                 far.AddCommandBuffer(CameraEvent.AfterForwardOpaque, farDepthKeep);
                 farDepthOn = far;
             }
-            // (that camera's own _ZBufferParams, its last two numbers: one over (the first times the depth plus the second) is metres)
-            float n = Mathf.Max(far.nearClipPlane, 1e-3f), f = far.farClipPlane;
-            float x = SystemInfo.usesReversedZBuffer ? -1f + f / n : 1f - f / n, y = SystemInfo.usesReversedZBuffer ? 1f : f / n;
+            // (one over (the first times the depth plus the second) is metres)
+            Vector2 by = DepthBy(far);
             m.SetTexture(idFarDepth, farDepth);
             m.SetTexture(idFarScene, farScene);
             // (and the same depths are what Keystone's motion beyond the near camera reads: it copies none of its own)
             ShareFarDepth(farDepth);
             // (and how far the near camera sees; any number above a half says there are two cameras)
-            m.SetVector(idFarZ, new Vector4(x / f, y / f, f, near.farClipPlane));
+            m.SetVector(idFarZ, new Vector4(by.x, by.y, far.farClipPlane, near.farClipPlane));
+        }
+
+        /// <summary>
+        /// (0.4.4) What turns a camera's picture of depths into metres: one over (x times the number there, and y), by the projection the
+        /// camera truly draws with. Unity hands its shaders numbers worked out from how near and how far the camera sees (_ZBufferParams);
+        /// over the game's range, 0.21 m to 750 km, the projection's own are rounded to what a float can hold, and the two differ:
+        /// by 80 m at 20 km, 660 m at 58 km (ocean.glsl, behindAt).
+        /// </summary>
+        internal static Vector2 DepthBy(Camera cam)
+        {
+            Matrix4x4 p = cam.projectionMatrix;
+            if (!SystemInfo.usesReversedZBuffer) return new Vector2(2f / p.m23, (p.m22 - 1f) / p.m23);
+            p = GL.GetGPUProjectionMatrix(p, true);
+            return new Vector2(1f / p.m23, p.m22 / p.m23);
         }
 
         // (a Keystone that has FarDepthKept, since 2026-10-18; with an older one, nothing: its motion beyond the near camera copies its own)
@@ -2137,7 +2208,7 @@ namespace NaturalOcean
         /// <summary>
         /// (Since 0.3.0.) One of Scatterer's seas, on this world, stopped: its manager told it has none, which it is ready for (a
         /// world without a sea has none), and the sea itself destroyed, which runs its own taking down (its textures, meshes,
-        /// materials, its caustics and its hooks), as Scatterer does when a scene is left. True if it was.
+        /// materials, its caustics and its hooks), as Scatterer does when a scene is left (true if it was).
         /// </summary>
         static bool Stop(UnityEngine.Object node, CelestialBody body)
         {

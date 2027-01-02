@@ -772,7 +772,8 @@ uniform vec4 _WeatherVeilAir;       // the weather in the air (Natural Light's v
 uniform vec4 _WeatherVeilColour;    // rgb: its own light, lit from all round (as it shows)
 uniform vec4 _WeatherVeilSun;       // xyz: towards the sun, in the scene; w: how strongly what is in the air throws light forward
 uniform vec4 _WeatherVeilSunColour; // rgb: what the sun adds to it looking straight towards the sun (as it shows)
-uniform vec4 _OceanFarZ;          // xy: that camera's own _ZBufferParams.zw; z: how far it sees, m; w: how far the near camera sees, m (0: one camera draws everything, and there is no such picture)
+uniform vec4 _OceanDepthBy;       // what turns this camera's picture of depths into metres: one over (x times the number there, and y); z: how much of this sea is there (it goes over to the picture of the whole planet from high up)
+uniform vec4 _OceanFarZ;          // xy: the same two numbers for that camera; z: how far it sees, m; w: how far the near camera sees, m (0: one camera draws everything, and there is no such picture)
 in vec3 vs_TEXCOORD0;
 in vec4 vs_TEXCOORD1;
 in vec4 vs_TEXCOORD2;
@@ -854,6 +855,10 @@ vec3 lastSeen(vec3 way, float blur, out float there)
     uv.x = clamp(uv.x, 0.02, 0.98);
     float edge = min(uv.y, 1.0 - uv.y);
     there = w > 1e-3 ? smoothstep(0.0, 0.14, edge) * _OceanMirrorX.w : 0.0;
+    // (And only while that lies about as high over the horizon as what was asked for. Looking straight down, the ways level with the horizon are off
+    // the picture's sides as well, and what is just inside it there is sea: until 2027-01-02 two dark wedges ran from under the craft to both sides.)
+    vec3 got = _OceanMirrorW.xyz + _OceanMirrorX.xyz * ((uv.x * 2.0 - 1.0) / max(dot(_OceanMirrorX.xyz, _OceanMirrorX.xyz), 1e-6)) + _OceanMirrorY.xyz * ((uv.y * 2.0 - 1.0) / max(dot(_OceanMirrorY.xyz, _OceanMirrorY.xyz), 1e-6));
+    there *= 1.0 - smoothstep(0.08, 0.22, abs(dot(normalize(got) - way, normalize(_WorldSpaceCameraPos - _OceanMid.xyz))));
     vec3 seen = textureLod(_OceanMirror, clamp(uv, vec2(0.0), vec2(1.0)), blur).rgb;
     if (_OceanFoam.y > 0.5) seen = pow(max(seen, vec3(0.0)), vec3(2.2));
     return seen;
@@ -866,18 +871,27 @@ vec3 lastSeen(vec3 way, float blur, out float there)
 vec3 airAlong(vec3 eye, vec3 way, float far, vec3 own)
 {
     vec3 tau = vec3(0.0), sum = vec3(0.0);
-    float c = dot(way, _OceanAirSun.xyz), g = _AirShown.x, g2 = g * g, seg = far / 5.0;
+    float c = dot(way, _OceanAirSun.xyz), g = _AirShown.x, g2 = g * g;
+    // (Since 2027-01-02 the five places lie where the air is: from where the line comes down into the lowest six of its heights (34 km on Kerbin), and the
+    // closer together the nearer the sea. Five even parts of the whole line were each 20 km long from 100 km up, and the lowest of them was
+    // asked 10 km over the sea: two fifths of the air's light was missing, and the sea was half as bright as the land's haze beside it.
+    // Against 1500 places these five are within a step or two of a colour's 255 from 300 m to 100 km up, on Kerbin, Eve and Laythe.)
+    float top = _AirHigh.w + 6.0 * _AirHigh.x, into = 0.0, eb = dot(eye, way), ec = dot(eye, eye) - top * top;
+    if (ec > 0.0 && eb < 0.0 && eb * eb > ec) into = clamp(-eb - sqrt(eb * eb - ec), 0.0, 0.98 * far);
     float ofAir = 0.1875 * (1.0 + c * c), ofHaze = 0.53 * 0.375 * (1.0 - g2) * (1.0 + c * c) / ((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
     for (int k = 0; k < 5; k++)
     {
-        vec3 p = eye + way * (seg * (float(k) + 0.5));
+        float still = 1.0 - (float(k) + 0.5) / 5.0, seg = (far - into) * 2.0 * still / 5.0;
+        vec3 p = eye + way * (far - (far - into) * still * still);
         float r = length(p), h = max(r - _AirHigh.w, 0.0), sunUp = dot(p, _OceanAirSun.xyz) / r, q = sqrt(clamp(abs(sunUp), 0.0, 1.0));
         vec3 air = _AirScatter.rgb * exp(-h / _AirHigh.x);
         float haze = _AirScatter.w * exp(-h / _AirHigh.y);
         // (the table: finer near the ground and near the horizon)
         vec2 at = vec2(((sunUp < 0.0 ? -q : q) * 0.5 + 0.5) * (127.0 / 128.0) + 0.5 / 128.0, (sqrt(clamp(h / _AirHigh.z, 0.0, 1.0)) * 47.0 + 0.5) / 96.0);
         vec3 taken = (air + vec3(1.111 * haze)) * seg;
-        sum += exp(-tau - taken * 0.5) * seg * ((air * ofAir + vec3(haze * ofHaze)) * textureLod(_AirTable, at, 0.0).rgb + (air + vec3(haze)) * textureLod(_AirTable, at + vec2(0.0, 0.5), 0.0).rgb);
+        // (what of a part's own light comes out of it: summed exactly over the part where it is thick, as Eve's air is)
+        vec3 held = mix(exp(-taken * 0.5), (vec3(1.0) - exp(-taken)) / max(taken, vec3(0.05)), step(vec3(0.05), taken));
+        sum += exp(-tau) * held * seg * ((air * ofAir + vec3(haze * ofHaze)) * textureLod(_AirTable, at, 0.0).rgb + (air + vec3(haze)) * textureLod(_AirTable, at + vec2(0.0, 0.5), 0.0).rgb);
         tau += taken;
     }
     vec3 left = exp(-tau);
@@ -1058,11 +1072,17 @@ float veilThinningAbove(float top, float len, float mu, float soft)
 // drew its own sea (_OceanFarScene), not from the picture so far: the two cameras' sights overlap by three metres, both
 // draw the sea there, and the near one's water over the far one's was the bottom seen through water twice, a dark thread
 // across the shallows along the hand-over.
+// (Since 2027-01-02 by the camera's own projection, _OceanDepthBy (Sea.DepthBy), and not by _ZBufferParams, which Unity works out from
+// how near and how far the camera sees. The game's sees from 0.21 m to 750 km, and there the projection's own number, minus one and
+// two parts in a few million, is rounded to what a float can hold: what it then draws lies 80 m nearer than _ZBufferParams says at
+// 20 km, 310 m at 40 km, 660 m at 58 km. The sea's bottom was taken for lying that much higher, so that wherever the sea was not as
+// deep as that, it was taken for the water's very edge and drawn white: a white band along every coast from 15 km up, which grew
+// until from 58 km nearly the whole ocean was white.)
 float behindAt(vec2 uv, out float byFar)
 {
     byFar = 0.0;
-    float behind = 1.0 / (_ZBufferParams.z * texture(_CameraDepthTexture, uv).r + _ZBufferParams.w);
-    if (behind > 0.998 * _ProjectionParams.z)
+    float behind = 1.0 / (_OceanDepthBy.x * texture(_CameraDepthTexture, uv).r + _OceanDepthBy.y);
+    if (behind > 0.998 * _ProjectionParams.z || behind <= 0.0)
     {
         behind = 1e7;
         for (int once = _OceanFarZ.w > 0.5 ? 0 : 1; once < 1; once++)
@@ -1191,7 +1211,9 @@ void main()
         // (From afar, calm goes over to rough by a wider ramp. A pixel there holds many patches, and with the near ramp every
         // patch was outlined by a thin bright line: the glint is brightest at one roughness, between calm and rough, which
         // a narrow ramp lays as a line round each patch (the "stained glass" from 20-50 km). The same mean roughness.)
-        float paw = smoothstep(mix(0.36, 0.19, farFrom), mix(0.72, 0.85, farFrom), fbm);
+        // (Since 2027-01-02 by the wide ramp from near by too. By the narrow one, and with the gusts as strong as they were (Sea.cs), a breeze's
+        // sea seen from a few hundred metres to some kilometres up lay in grey blotches with edges, like clouds on the water.)
+        float paw = smoothstep(0.19, 0.85, fbm);
         gust = mix(1.0, mix(0.15, 1.7, paw), _OceanGust.z);
     }
     // ---- slicks (2026-10-17). In a light wind the sea's own film (oils from its plankton and the like) is swept by the rolls
@@ -1209,11 +1231,13 @@ void main()
         // (And not ruled: the rows wander along their length over a few hundred metres, crowd together and spread apart (15 to
         // 40 m), and are each of their own strength. With one slow wander only, they were straight lines ruled on the sun's path.)
         float along = dot(water, down), side = dot(water, aside);
-        float rowAt = side * (6.2832 / 25.0) * mix(0.62, 1.6, pawNoise(vec2(along / 10.0, side / 3.0) + 7.0, 4.0))
+        float rowAt = side * (6.2832 / 46.0) * mix(0.62, 1.6, pawNoise(vec2(along / 10.0, side / 3.0) + 7.0, 4.0))
                     + 14.0 * (pawNoise(vec2(along / 3.0, side) + 59.0, 6.0) - 0.5) + 5.0 * (pawNoise(vec2(along / 1.5, side) + 131.0, 16.0) - 0.5);
-        float line = smoothstep(0.9, 0.98, cos(rowAt)) * mix(0.35, 1.0, pawNoise(vec2(along / 2.0, side) + 211.0, 12.0));
+        // (2027-01-02: soft bands some ten metres wide, as rows are, and no longer lines of two or three metres, which from the air were
+        // dark scratches ruled side by side)
+        float line = smoothstep(0.25, 1.0, cos(rowAt)) * mix(0.35, 1.0, pawNoise(vec2(along / 2.0, side) + 211.0, 12.0));
         float lengths = smoothstep(0.35, 0.6, pawNoise(vec2(along / 4.0, side) + 173.0, 10.0));
-        gust *= 1.0 - 0.75 * line * lengths * _OceanGust.w * (1.0 - smoothstep(0.6, 3.0, across));
+        gust *= 1.0 - 0.4 * line * lengths * _OceanGust.w * (1.0 - smoothstep(0.4, 2.0, across));
     }
     for (int n = 0; n < 8; n++)
     {
@@ -1517,6 +1541,13 @@ void main()
             for (int once2 = smoothly > 0.001 ? 0 : 1; once2 < 1; once2++)
                 here = mix(here, smoothRead(_OceanFoamMap, torn, _FoamReach.y)[l], smoothly);
             here = mix(here, smoothstep(0.06, 0.3, here) * max(here, 0.5), coarse * step(0.5, float(l)));
+            // (Since 2027-01-02: a whitecap is as large as its waves make it: some three metres in a breeze of 4.6 m/s, fifteen in a
+            // fresh one, fifty in a storm. A coarse map has one in a point of its own of 8, 32, 128 m, and from a kilometre up and more
+            // a breeze's sea was strewn with white dots as wide as houses, in flocks. So a point that stands alone is as white as the
+            // share of it a whitecap covers; where the white lies all round, as in a wake, the surf, a storm, it stays as it was.)
+            float ownSize = clamp(0.14 * _OceanWind.z * _OceanWind.z / _FoamTexel[l], 0.0, 1.0);
+            float shareWhite = mix(ownSize * ownSize, 1.0, smoothstep(0.35, 0.75, wide / max(here, 0.02)));
+            here *= shareWhite; wide *= shareWhite;
             white = mix(white, here, inside);
             mapCoarse = mix(mapCoarse, smoothstep(12.0, 28.0, _FoamTexel[l]), inside);
             under2 = mix(under2, wide, inside);
@@ -1724,8 +1755,22 @@ void main()
     airLight = mix(_OceanSkyLow.rgb, airLight, horizonThere);
     // Where the game lays its own haze on the land (Scatterer), the sea takes the same, worked out as that is: at the shore the
     // two are one, near and far, at noon and at dusk.
+    // (From high up this sea goes over to the picture of the whole planet with the ground, as the game lets that: Sea.cs, ShownFrom. Under
+    // Scatterer's air what is behind it has none of that air yet: both go under it together, or the sea turned black on the way.)
+    vec3 planet = vec3(0.0);
+    float shownHere = clamp(_OceanDepthBy.z, 0.0, 1.0);
+    for (int going = shownHere < 0.999 ? 0 : 1; going < 1; going++)
+    {
+        planet = texture(_OceanScene, screen).rgb;
+        if (_OceanFoam.y > 0.5) planet = pow(max(planet, vec3(0.0)), vec3(2.2));
+        if (_AirShown.w > 0.5) { colour = mix(planet, colour, shownHere); shownHere = 1.0; }
+    }
     if (_AirShown.w > 0.5) colour = mix(airLight, airAlong(up * (_OceanMid.w + camHigh), -V, far, colour), exp(-spray));
-    else colour = mix(airLight, colour, exp(-spray - far / 18000.0 * (5600.0 / camHigh) * (1.0 - exp(-camHigh / 5600.0))));
+    // (Without Scatterer the game's own land has hardly any haze: a hundredth a kilometre (its PQSMod_AerialPerspectiveMaterial), and from high up none
+    // that shows. The sea takes that, and a little more low over the water. Until 2027-01-02 it had an eighteenth at any height, and from high up it
+    // lay pale and grey beside dark green land, and turned the game's own navy on the way to space.)
+    else colour = mix(airLight, colour, exp(-spray - far * (1e-5 * exp(-camHigh / 12000.0) + 2.3e-5 * exp(-camHigh / 900.0))));
+    colour = mix(planet, colour, shownHere);
 
     // ---- from under the water. Looked at from below, the surface is two things. Straight up and for 48 degrees round is a
     // window: all the sky, squeezed into that circle by the bending of light as it enters the water, wobbling with the
